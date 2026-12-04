@@ -252,6 +252,8 @@ FFRECore::FRegrowResult FFRECore::Regrow(AFGFoliageRemovalSubsystem* Subsystem, 
 			FallbackScale = Reference.GetScale3D();
 		}
 
+		TArray<FTransform> Transforms;
+		Transforms.Reserve(Regrowing.Num());
 		for (const FVector& Location : Regrowing)
 		{
 			const uint32 Key = LocationKey(Location);
@@ -266,8 +268,10 @@ FFRECore::FRegrowResult FFRECore::Regrow(AFGFoliageRemovalSubsystem* Subsystem, 
 				Transform = FTransform(FRotator(0.f, Random.FRandRange(0.f, 360.f), 0.f), Location, FallbackScale);
 				++Result.Approximate;
 			}
-			HISM->AddInstance(Transform, /*bWorldSpace*/ true);
+			Transforms.Add(Transform);
 		}
+		// One batched call: the component rebuilds its internal tree once instead of once per instance.
+		HISM->AddInstances(Transforms, /*bShouldReturnIndices*/ false, /*bWorldSpace*/ true);
 	}
 	return Result;
 }

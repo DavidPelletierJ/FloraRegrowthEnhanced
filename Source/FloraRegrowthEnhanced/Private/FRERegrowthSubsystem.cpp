@@ -12,6 +12,7 @@
 #include "Configuration/Properties/ConfigPropertySection.h"
 #include "Configuration/Properties/ConfigPropertyBool.h"
 #include "Configuration/Properties/ConfigPropertyFloat.h"
+#include "Configuration/Properties/ConfigPropertyInteger.h"
 #include "Engine/GameInstance.h"
 #include "GameFramework/PlayerController.h"
 #include "GameFramework/Pawn.h"
@@ -21,14 +22,18 @@ namespace
 {
 	const TCHAR* ModReference = TEXT("FloraRegrowthEnhanced");
 
-	/** Seconds between regrowth passes. */
-	constexpr float PassIntervalSeconds = 30.f;
+	/** Limits for the "seconds between checks" setting. */
+	constexpr int32 MinPassIntervalSeconds = 15;
+	constexpr int32 MaxPassIntervalSeconds = 300;
+	/** Delay before the first pass after loading, so the world can settle. */
+	constexpr float FirstPassDelaySeconds = 20.f;
 	/** Only foliage within this distance of a player is considered each pass. Farther areas regrow when you visit them. */
 	constexpr double RegrowthRadiusCm = 30000.0; // 300 m
 	/** Extra distance for buildings, so long ones (belts, rails) whose origin is outside the radius still count. */
 	constexpr double BuildingMarginCm = 20000.0; // 200 m
-	/** Upper limit per pass so a huge backlog never causes a hitch. */
-	constexpr int32 MaxRegrowthsPerPass = 300;
+	/** Limits for the "regrowths per check" setting, so a huge backlog never causes a hitch. */
+	constexpr int32 MinRegrowthsPerPass = 1;
+	constexpr int32 MaxAllowedRegrowthsPerPass = 5000;
 	/** Never regrow right on top of a player. */
 	constexpr float PlayerClearanceCm = 1500.f;
 	/** Size of the spatial grid cells used for the building distance check. */
@@ -189,9 +194,21 @@ void AFRERegrowthSubsystem::BeginPlay()
 	Super::BeginPlay();
 	if (HasAuthority())
 	{
-		GetWorldTimerManager().SetTimer(mPassTimer, this, &AFRERegrowthSubsystem::RunRegrowthPass,
-			PassIntervalSeconds, /*bLoop*/ true, /*FirstDelay*/ 20.f);
+		ScheduleNextPass(FirstPassDelaySeconds);
 	}
+}
+
+void AFRERegrowthSubsystem::ScheduleNextPass(float DelaySeconds)
+{
+	GetWorldTimerManager().SetTimer(mPassTimer, this, &AFRERegrowthSubsystem::OnPassTimer,
+		FMath::Max(DelaySeconds, 1.f), /*bLoop*/ false);
+}
+
+void AFRERegrowthSubsystem::OnPassTimer()
+{
+	RunRegrowthPass();
+	// Re-read the interval every time, so changing the slider takes effect without reloading.
+	ScheduleNextPass(static_cast<float>(ReadSettings().CheckIntervalSeconds));
 }
 
 void AFRERegrowthSubsystem::EndPlay(const EEndPlayReason::Type EndPlayReason)
@@ -227,6 +244,14 @@ AFRERegrowthSubsystem::FSettings AFRERegrowthSubsystem::ReadSettings() const
 	if (const UConfigPropertyFloat* Hours = Cast<UConfigPropertyFloat>(Root->SectionProperties.FindRef(TEXT("RegrowthTimeHours"))))
 	{
 		Settings.RegrowthHours = FMath::Max(Hours->Value, 0.f);
+	}
+	if (const UConfigPropertyInteger* PerCheck = Cast<UConfigPropertyInteger>(Root->SectionProperties.FindRef(TEXT("RegrowthsPerCheck"))))
+	{
+		Settings.MaxRegrowthsPerPass = FMath::Clamp(PerCheck->Value, MinRegrowthsPerPass, MaxAllowedRegrowthsPerPass);
+	}
+	if (const UConfigPropertyInteger* Interval = Cast<UConfigPropertyInteger>(Root->SectionProperties.FindRef(TEXT("CheckIntervalSeconds"))))
+	{
+		Settings.CheckIntervalSeconds = FMath::Clamp(Interval->Value, MinPassIntervalSeconds, MaxPassIntervalSeconds);
 	}
 	return Settings;
 }
@@ -322,6 +347,7 @@ void AFRERegrowthSubsystem::RunRegrowthPass()
 	};
 
 	// Keep the MaxRegrowthsPerPass candidates closest to a player. Max-heap: the farthest kept candidate is on top.
+	const int32 MaxRegrowthsPerPass = Settings.MaxRegrowthsPerPass;
 	auto FartherFirst = [](const FCandidate& A, const FCandidate& B) { return A.DistSq2D > B.DistSq2D; };
 	TArray<FCandidate> Nearest;
 	Nearest.Reserve(MaxRegrowthsPerPass + 1);
@@ -435,9 +461,9 @@ void AFRERegrowthSubsystem::RunRegrowthPass()
 	if (Unrecorded > 0 || NewCuts > 0 || Grid.SkippedHuge > 0)
 	{
 		UE_LOG(LogFloraRegrowth, Log,
-			TEXT("Regrowth pass (%.1f ms): %d regrown within %.0f m of a player (%d in loaded areas: %d exact, %d approximate), ")
+			TEXT("Regrowth pass (%.1f ms, limit %d): %d regrown within %.0f m of a player (%d in loaded areas: %d exact, %d approximate), ")
 			TEXT("%d new cuts, %d still waiting, %d blocked by buildings, %lld removed nearby in %d cells (grid %u cm), %d timers, %d cached transforms, %d nearby building footprints (%d oversized skipped)"),
-			(FPlatformTime::Seconds() - StartTime) * 1000.0, Unrecorded, FarthestMeters, InLoadedArea, RestoredNow, Approximate,
+			(FPlatformTime::Seconds() - StartTime) * 1000.0, MaxRegrowthsPerPass, Unrecorded, FarthestMeters, InLoadedArea, RestoredNow, Approximate,
 			NewCuts, StillWaiting, BlockedByBuildings, TotalRemoved, CellsThisPass.Num(), GridSize, mCutAt.Num(),
 			FFRECore::NumCachedTransforms(), Grid.Num(), Grid.SkippedHuge);
 	}

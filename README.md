@@ -4,10 +4,10 @@ Trees, bushes and plants you've cleared slowly grow back, so the world doesn't s
 
 ## How it works
 
-1. **Every 30 seconds** the mod checks the area **within 300 m of each player** for flora you've cut down.
+1. **Every 30 seconds** by default (adjustable from 15 seconds to 5 minutes), the mod checks the area **within 300 m of each player** for flora you've cut down.
 2. Each cleared spot gets a **regrowth timer** (set by the slider, in in-game hours). Spots are skipped until their timer runs out.
 3. Before a spot regrows, the mod checks the **distance to your buildings**. If any building is closer than your buffer distance, the spot stays cleared.
-4. Up to **300 plants regrow per check**, closest to you first, so the areas you're looking at fill in before distant ones. Nothing regrows within 15 m of a player, so a tree never pops up on top of you.
+4. Up to **300 plants regrow per check** by default (adjustable from 1 to 5,000), closest to you first, so the areas you're looking at fill in before distant ones. Nothing regrows within 15 m of a player, so a tree never pops up on top of you.
 5. Regrown flora **appears right away**, with no reload needed, and is **saved with your game**.
 
 ### What counts as a building?
@@ -29,6 +29,8 @@ Areas more than 300 m from every player are left alone until someone goes near t
 | **Enabled** | on / off | on | Pauses regrowth without uninstalling the mod. Anything you clear while it's off starts its timer when you turn it back on. |
 | **Distance from buildings** | 0 – 50 m | 6 m (~20 ft) | Flora never regrows closer than this to any building. |
 | **Regrowth time** | 0 – 168 in-game hours | 24 h | How long a cleared spot waits before it can regrow. All the way left = immediately; all the way right = 7 in-game days. |
+| **Regrowths per check** | 1 – 5,000 | 300 | The most plants that can regrow in one check. Higher numbers fill in big clearings faster. Very high numbers can cause a short stutter each time a large batch appears. |
+| **Seconds between checks** | 15 – 300 s | 30 s | How often the mod checks for plants that are ready to regrow. Shorter = regrowth keeps up with you better; longer = fewer checks. |
 
 - One in-game day is one full day/night cycle.
 - Timers count **play time only**: they don't advance while the game is closed.
@@ -46,11 +48,12 @@ Areas more than 300 m from every player are left alone until someone goes near t
 
 - The regrowth logic runs on the **host**.
 - Multiplayer hasn't been tested yet. Other players may need to rejoin before they see regrown flora.
-- **Dedicated servers are not supported** in 1.0.
+- **Dedicated servers are not supported** yet.
 
-## Coming next
+## Changelog
 
-- A slider for how many plants can regrow per check (currently fixed at 300).
+- **1.1.0:** New "Regrowths per check" slider (1 – 5,000, default 300) and "Seconds between checks" slider (15 – 300 s, default 30). Regrown plants are now added to the world in batches, which makes large batches much cheaper.
+- **1.0.0:** First release.
 
 Found a bug or have an idea? Open an issue on this repository.
 

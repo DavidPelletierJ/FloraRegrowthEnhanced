@@ -13,6 +13,8 @@
  *   Enabled               (bool)
  *   BufferDistanceMeters  (float slider)  - minimum distance from any building
  *   RegrowthTimeHours     (float slider)  - in-game hours before regrowth, 0 = immediately
+ *   RegrowthsPerCheck     (int slider)    - most plants that regrow per check
+ *   CheckIntervalSeconds  (int slider)    - real seconds between checks
  */
 UCLASS()
 class FLORAREGROWTHENHANCED_API AFRERegrowthSubsystem : public AModSubsystem, public IFGSaveInterface
@@ -44,8 +46,14 @@ private:
 		bool bEnabled = true;
 		float BufferMeters = 6.f;
 		float RegrowthHours = 24.f;
+		int32 MaxRegrowthsPerPass = 300;
+		int32 CheckIntervalSeconds = 30;
 	};
 	FSettings ReadSettings() const;
+
+	/** Timer callback: runs a pass, then schedules the next one using the current interval setting. */
+	void OnPassTimer();
+	void ScheduleNextPass(float DelaySeconds);
 
 	/** Real seconds that one in-game hour lasts in this save. */
 	float GetSecondsPerGameHour() const;
