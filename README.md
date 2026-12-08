@@ -52,6 +52,7 @@ Areas more than 300 m from every player are left alone until someone goes near t
 
 ## Changelog
 
+- **1.1.1:** The settings are now a list instead of one wide row that ran off the screen.
 - **1.1.0:** New "Regrowths per check" slider (1 – 5,000, default 300) and "Seconds between checks" slider (15 – 300 s, default 30). Regrown plants are now added to the world in batches, which makes large batches much cheaper.
 - **1.0.0:** First release.
 
