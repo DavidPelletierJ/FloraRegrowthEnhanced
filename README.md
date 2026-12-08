@@ -24,6 +24,8 @@ Areas more than 300 m from every player are left alone until someone goes near t
 
 ## Settings (Mods menu)
 
+Open **Mods** in the main menu or the pause menu and pick **Flora Regrowth Enhanced**.
+
 | Setting | Range | Default | What it does |
 |---|---|---|---|
 | **Enabled** | on / off | on | Pauses regrowth without uninstalling the mod. Anything you clear while it's off starts its timer when you turn it back on. |
