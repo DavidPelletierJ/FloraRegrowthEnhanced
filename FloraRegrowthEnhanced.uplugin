@@ -1,8 +1,8 @@
 {
 	"FileVersion": 3,
 	"Version": 1,
-	"VersionName": "1.1.1",
-	"SemVersion": "1.1.1",
+	"VersionName": "1.2.0",
+	"SemVersion": "1.2.0",
 	"GameVersion": ">=520140",
 	"FriendlyName": "Flora Regrowth Enhanced",
 	"Description": "Trees and plants you cut down grow back over time, but never within a configurable distance of your buildings.",

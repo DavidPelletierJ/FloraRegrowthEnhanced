@@ -5,9 +5,27 @@
 #include "FGSaveInterface.h"
 #include "FRERegrowthSubsystem.generated.h"
 
+/** Plants of one type in one foliage cell that grew back, as sent to the players who joined. */
+USTRUCT()
+struct FFRERegrownBatch
+{
+	GENERATED_BODY()
+
+	UPROPERTY()
+	FIntVector Cell = FIntVector::ZeroValue;
+
+	UPROPERTY()
+	TObjectPtr<const class UFoliageType> Type = nullptr;
+
+	/** Exact locations: the game finds removed plants by a hash of them, so they mustn't be rounded. */
+	UPROPERTY()
+	TArray<FVector> Locations;
+};
+
 /**
  * Runs on the host. Every few seconds it looks at all cut-down foliage, starts a timer for anything new,
- * and regrows whatever has waited long enough and is far enough away from every building.
+ * and regrows whatever has waited long enough and is far enough away from every building. Players who joined get a
+ * copy, which shows them the plants that grew back.
  *
  * Settings come from the mod's config (Mods menu):
  *   Enabled               (bool)
@@ -41,6 +59,10 @@ public:
 	void RunRegrowthPass();
 
 private:
+	/** Joined players: these plants grew back on the host, so put them back here too. */
+	UFUNCTION(NetMulticast, Reliable)
+	void Multicast_Regrown(const TArray<FFRERegrownBatch>& Batches);
+
 	struct FSettings
 	{
 		bool bEnabled = true;

@@ -49,11 +49,11 @@ Open **Mods** in the main menu or the pause menu and pick **Flora Regrowth Enhan
 ## Multiplayer and servers
 
 - The regrowth logic runs on the **host**.
-- Multiplayer hasn't been tested yet. Other players may need to rejoin before they see regrown flora.
-- **Dedicated servers are not supported** yet.
+- Works in multiplayer and on **Windows dedicated servers**. Other players see flora grow back without rejoining. Linux servers aren't supported yet.
 
 ## Changelog
 
+- **1.2.0:** Multiplayer and Windows dedicated servers. The host now sends regrown plants to every player, so nobody has to rejoin to see them. Regrown plants are also added to the game's plant lists more carefully.
 - **1.1.1:** The settings are now a list instead of one wide row that ran off the screen.
 - **1.1.0:** New "Regrowths per check" slider (1 – 5,000, default 300) and "Seconds between checks" slider (15 – 300 s, default 30). Regrown plants are now added to the world in batches, which makes large batches much cheaper.
 - **1.0.0:** First release.

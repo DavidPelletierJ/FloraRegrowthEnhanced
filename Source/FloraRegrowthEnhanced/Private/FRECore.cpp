@@ -200,14 +200,20 @@ FFRECore::FRegrowResult FFRECore::Regrow(AFGFoliageRemovalSubsystem* Subsystem, 
 		WantedKeys.Add(LocationKey(Location));
 	}
 
-	// Rebuild the removal list without the regrowing locations, keeping the original order.
+	// Rebuild the removal list without the regrowing locations, keeping the original order. KeptBefore[i] is how many
+	// were kept in front of old position i, which moves the buckets below.
+	const int32 OldCount = Data->RemovedLocations.Num();
 	TArray<FVector> Kept;
 	TArray<FVector> Regrowing;
-	Kept.Reserve(Data->RemovedLocations.Num());
+	TArray<int32> KeptBefore;
+	Kept.Reserve(OldCount);
+	KeptBefore.Reserve(OldCount + 1);
 	for (const FVector& Location : Data->RemovedLocations)
 	{
+		KeptBefore.Add(Kept.Num());
 		(WantedKeys.Contains(LocationKey(Location)) ? Regrowing : Kept).Add(Location);
 	}
+	KeptBefore.Add(Kept.Num());
 	if (Regrowing.IsEmpty())
 	{
 		return Result;
@@ -228,12 +234,13 @@ FFRECore::FRegrowResult FFRECore::Regrow(AFGFoliageRemovalSubsystem* Subsystem, 
 	}
 
 	Data->RemovedLocations = MoveTemp(Kept);
-	// The removal list is replicated in "buckets" (ranges of the array). Our edit invalidates the old
-	// ranges, so describe the whole remaining list as a single bucket.
-	Data->RemovalBuckets.Reset();
-	if (Data->RemovedLocations.Num() > 0)
+	// The removal list reaches players who joined in "buckets": ranges of the list, in order. Keep every bucket, shrunk
+	// to what is left of it, so the host and the players' machines go on numbering them the same way.
+	for (FInt32Range& Bucket : Data->RemovalBuckets)
 	{
-		Data->RemovalBuckets.Add(FInt32Range(FInt32RangeBound::Inclusive(0), FInt32RangeBound::Exclusive(Data->RemovedLocations.Num())));
+		const int32 Lower = FMath::Clamp(Bucket.HasLowerBound() ? Bucket.GetLowerBoundValue() + (Bucket.GetLowerBound().IsExclusive() ? 1 : 0) : 0, 0, OldCount);
+		const int32 Upper = FMath::Clamp(Bucket.HasUpperBound() ? Bucket.GetUpperBoundValue() + (Bucket.GetUpperBound().IsInclusive() ? 1 : 0) : OldCount, Lower, OldCount);
+		Bucket = FInt32Range(FInt32RangeBound::Inclusive(KeptBefore[Lower]), FInt32RangeBound::Exclusive(KeptBefore[Upper]));
 	}
 	Result.Unrecorded = Regrowing.Num();
 

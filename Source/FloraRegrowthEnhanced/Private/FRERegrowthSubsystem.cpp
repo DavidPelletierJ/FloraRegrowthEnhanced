@@ -186,7 +186,31 @@ namespace
 
 AFRERegrowthSubsystem::AFRERegrowthSubsystem()
 {
-	ReplicationPolicy = ESubsystemReplicationPolicy::SpawnOnServer;
+	// Replicated so the players who joined hear what grew back, wherever they are on the map.
+	ReplicationPolicy = ESubsystemReplicationPolicy::SpawnOnServer_Replicate;
+	bAlwaysRelevant = true;
+}
+
+void AFRERegrowthSubsystem::Multicast_Regrown_Implementation(const TArray<FFRERegrownBatch>& Batches)
+{
+	if (HasAuthority())
+	{
+		return;  // the host already did it
+	}
+	AFGFoliageRemovalSubsystem* FoliageRemoval = AFGFoliageRemovalSubsystem::Get(GetWorld());
+	if (!FoliageRemoval)
+	{
+		return;
+	}
+	int32 Regrown = 0;
+	int32 Shown = 0;
+	for (const FFRERegrownBatch& Batch : Batches)
+	{
+		const FFRECore::FRegrowResult Result = FFRECore::Regrow(FoliageRemoval, Batch.Cell, Batch.Type, Batch.Locations);
+		Regrown += Result.Unrecorded;
+		Shown += Result.InLoadedArea;
+	}
+	UE_LOG(LogFloraRegrowth, Log, TEXT("The host regrew plants: %d of them known here, %d in loaded areas"), Regrown, Shown);
 }
 
 void AFRERegrowthSubsystem::BeginPlay()
@@ -440,8 +464,13 @@ void AFRERegrowthSubsystem::RunRegrowthPass()
 	int32 RestoredNow = 0;
 	int32 InLoadedArea = 0;
 	int32 Approximate = 0;
+	TArray<FFRERegrownBatch> Batches;
 	for (const auto& Entry : ToRegrow)
 	{
+		FFRERegrownBatch& Batch = Batches.AddDefaulted_GetRef();
+		Batch.Cell = Entry.Key.Cell;
+		Batch.Type = Entry.Key.Type;
+		Batch.Locations = Entry.Value;
 		const FFRECore::FRegrowResult Result = FFRECore::Regrow(FoliageRemoval, Entry.Key.Cell, Entry.Key.Type, Entry.Value);
 		Unrecorded += Result.Unrecorded;
 		RestoredNow += Result.RestoredNow;
@@ -455,6 +484,25 @@ void AFRERegrowthSubsystem::RunRegrowthPass()
 		{
 			mCutAt.Remove(FFRECore::LocationKey(Location));
 		}
+	}
+	if (!Batches.IsEmpty() && World->GetNetMode() != NM_Standalone)
+	{
+		// In pieces, so no single message gets too big (one location is 24 bytes).
+		constexpr int32 MaxLocationsPerMessage = 1000;
+		TArray<FFRERegrownBatch> Message;
+		int32 InMessage = 0;
+		for (FFRERegrownBatch& Batch : Batches)
+		{
+			if (InMessage > 0 && InMessage + Batch.Locations.Num() > MaxLocationsPerMessage)
+			{
+				Multicast_Regrown(Message);
+				Message.Reset();
+				InMessage = 0;
+			}
+			InMessage += Batch.Locations.Num();
+			Message.Add(MoveTemp(Batch));
+		}
+		Multicast_Regrown(Message);
 	}
 
 	const double FarthestMeters = Nearest.Num() > 0 ? FMath::Sqrt(Nearest.HeapTop().DistSq2D) / 100.0 : 0.0;
